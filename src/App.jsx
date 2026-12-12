@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import * as XLSX from 'xlsx';
 import { supabase } from './supabaseClient';
+import VehicleDocsSection from './VehicleDocsSection';
 
 const FIXED_VEHICLES = [
   'WB37E2344',
@@ -345,6 +346,7 @@ export default function App() {
   const [filterVan, setFilterVan] = useState('ALL');
   const [filterDate, setFilterDate] = useState('');
   const [toast, setToast] = useState('');
+  const [activeTab, setActiveTab] = useState('logs');
 
   const [form, setForm] = useState({
     oilRefill: '',
@@ -929,845 +931,881 @@ export default function App() {
           </div>
         )}
 
-        {/* Mobile Rate & Avg Controls */}
-        <div className="flex md:hidden items-center gap-2">
-          <label className="flex-1 flex items-center justify-between text-xs bg-white border border-slate-200 rounded-lg px-3 py-2">
-            <span className="text-slate-400">Rate/km ₹</span>
-            <input
-              type="number"
-              step="0.5"
-              value={ratePerKm}
-              onChange={(e) => setRatePerKm(num(e.target.value))}
-              onBlur={() => persistSettings(ratePerKm, defaultMileage, extraVehicles)}
-              className="w-12 text-right font-bold text-slate-900 focus:outline-none"
-            />
-          </label>
-          <label className="flex-1 flex items-center justify-between text-xs bg-white border border-slate-200 rounded-lg px-3 py-2">
-            <span className="text-slate-400">Avg km/L</span>
-            <input
-              type="number"
-              step="0.5"
-              value={defaultMileage}
-              onChange={(e) => setDefaultMileage(num(e.target.value) || 17)}
-              onBlur={() => persistSettings(ratePerKm, defaultMileage, extraVehicles)}
-              className="w-12 text-right font-bold text-slate-900 focus:outline-none"
-            />
-          </label>
+        {/* Navigation Tabs */}
+        <div className="inline-flex items-center bg-white p-1 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <button
+            type="button"
+            onClick={() => setActiveTab('logs')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'logs'
+                ? 'bg-[#0F172A] text-white'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Daily Fleet Log
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('docs')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'docs'
+                ? 'bg-[#0F172A] text-white'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Documents &amp; Imp Dates
+          </button>
         </div>
 
-        {/* KPI Summary Row */}
-        <section className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Total Distance
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-            </div>
-            <p className="text-2xl font-bold text-slate-900 mt-2 tracking-tight">
-              {summary.totalKm.toLocaleString('en-IN')}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">km</p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Total Earning
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-            </div>
-            <p className="text-2xl font-bold text-slate-900 mt-2 tracking-tight">
-              {formatINR(summary.earning)}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">
-              {filteredRecords.length} {filteredRecords.length === 1 ? 'trip' : 'trips'} logged
-            </p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Total Expenses
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-            </div>
-            <p className="text-2xl font-bold text-amber-600 mt-2 tracking-tight">
-              {formatINR(summary.expenses)}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">{expenseRatio}% of earnings</p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Net Profit
-              </span>
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  summary.profit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
-                }`}
-              />
-            </div>
-            <p
-              className={`text-2xl font-bold mt-2 tracking-tight ${
-                summary.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
-              }`}
-            >
-              {formatINR(summary.profit)}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">{profitMargin}% net margin</p>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] col-span-2 lg:col-span-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Profit Without Toll
-              </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-            </div>
-            <p
-              className={`text-2xl font-bold mt-2 tracking-tight ${
-                summary.profitWithoutToll >= 0 ? 'text-blue-600' : 'text-rose-600'
-              }`}
-            >
-              {formatINR(summary.profitWithoutToll)}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Excludes {formatINR(summary.toll)} toll
-            </p>
-          </div>
-        </section>
-
-        {/* Daily Entry Main Card */}
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <span className="block text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Daily Entry
-              </span>
-              <h2 className="text-base font-bold text-slate-900 mt-0.5">
-                Log vehicle activity
-              </h2>
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <label className="block text-[10px] font-semibold tracking-wider uppercase text-slate-400 mb-1">
-                  Trip Date
-                </label>
+        {activeTab === 'docs' ? (
+          <VehicleDocsSection
+            vehicles={allVehicles}
+            showToast={showToast}
+            setErrorMsg={setErrorMsg}
+          />
+        ) : (
+          <>
+            {/* Mobile Rate & Avg Controls */}
+            <div className="flex md:hidden items-center gap-2">
+              <label className="flex-1 flex items-center justify-between text-xs bg-white border border-slate-200 rounded-lg px-3 py-2">
+                <span className="text-slate-400">Rate/km ₹</span>
                 <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:border-slate-400"
+                  type="number"
+                  step="0.5"
+                  value={ratePerKm}
+                  onChange={(e) => setRatePerKm(num(e.target.value))}
+                  onBlur={() => persistSettings(ratePerKm, defaultMileage, extraVehicles)}
+                  className="w-12 text-right font-bold text-slate-900 focus:outline-none"
                 />
-              </div>
-
-              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
-                <button
-                  type="button"
-                  onClick={() => setEntryMode('add')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    entryMode === 'add'
-                      ? 'bg-[#0F172A] text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  + Add New Expense
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEntryMode('edit')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    entryMode === 'edit'
-                      ? 'bg-[#0F172A] text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  Edit Full Totals
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Vehicle Selector Strip */}
-          <div className="px-5 sm:px-6 py-4 border-b border-slate-100 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Select Vehicle
-              </span>
-              {existingRecord?.updatedAt && (
-                <span className="text-[11px] text-slate-400">
-                  Last saved {existingRecord.updatedAt}
-                </span>
-              )}
+              </label>
+              <label className="flex-1 flex items-center justify-between text-xs bg-white border border-slate-200 rounded-lg px-3 py-2">
+                <span className="text-slate-400">Avg km/L</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={defaultMileage}
+                  onChange={(e) => setDefaultMileage(num(e.target.value) || 17)}
+                  onBlur={() => persistSettings(ratePerKm, defaultMileage, extraVehicles)}
+                  className="w-12 text-right font-bold text-slate-900 focus:outline-none"
+                />
+              </label>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              {allVehicles.map((van) => {
-                const hasLogToday = records.some(
-                  (r) => r.date === selectedDate && r.vanNo === van
-                );
-                const isSelected = selectedVan === van;
-                return (
-                  <button
-                    key={van}
-                    type="button"
-                    onClick={() => setSelectedVan(van)}
-                    className={`px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-2 cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
+            {/* KPI Summary Row */}
+            <section className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Total Distance
+                  </span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                </div>
+                <p className="text-2xl font-bold text-slate-900 mt-2 tracking-tight">
+                  {summary.totalKm.toLocaleString('en-IN')}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">km</p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Total Earning
+                  </span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                </div>
+                <p className="text-2xl font-bold text-slate-900 mt-2 tracking-tight">
+                  {formatINR(summary.earning)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  {filteredRecords.length} {filteredRecords.length === 1 ? 'trip' : 'trips'} logged
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Total Expenses
+                  </span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                </div>
+                <p className="text-2xl font-bold text-amber-600 mt-2 tracking-tight">
+                  {formatINR(summary.expenses)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">{expenseRatio}% of earnings</p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Net Profit
+                  </span>
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      summary.profit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
                     }`}
-                  >
-                    {hasLogToday && (
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          isSelected ? 'bg-emerald-400' : 'bg-emerald-500'
-                        }`}
-                        title="Logged on selected date"
-                      />
-                    )}
-                    <span className="tracking-wide">{van}</span>
-                  </button>
-                );
-              })}
-
-              <button
-                type="button"
-                onClick={() => setShowCustomVanBox((v) => !v)}
-                className="px-3 py-2.5 rounded-xl text-xs font-medium border border-dashed border-slate-300 text-slate-500 hover:text-slate-800 hover:border-slate-400 hover:bg-slate-50 transition cursor-pointer"
-              >
-                + Additional Vehicle
-              </button>
-            </div>
-
-            {showCustomVanBox && (
-              <form
-                onSubmit={handleAddCustomVehicle}
-                className="pt-1 flex flex-wrap items-center gap-2"
-              >
-                <input
-                  type="text"
-                  placeholder="Enter Vehicle No (e.g. WB37D1234)"
-                  value={customVanInput}
-                  onChange={(e) => setCustomVanInput(e.target.value)}
-                  className="border border-slate-200 rounded-lg px-3 py-2 text-xs uppercase w-60 focus:outline-none focus:border-slate-400"
-                />
-                <button
-                  type="submit"
-                  className="bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer"
+                  />
+                </div>
+                <p
+                  className={`text-2xl font-bold mt-2 tracking-tight ${
+                    summary.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
                 >
-                  Add &amp; Select
-                </button>
-              </form>
-            )}
-          </div>
+                  {formatINR(summary.profit)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">{profitMargin}% net margin</p>
+              </div>
 
-          <form onSubmit={handleSaveEntry}>
-            {/* Section A: Odometer & Fuel */}
-            <div className="px-5 sm:px-6 py-5 border-b border-slate-100 space-y-3.5">
-              <div className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0">
-                  A
-                </span>
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] col-span-2 lg:col-span-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Profit Without Toll
+                  </span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                </div>
+                <p
+                  className={`text-2xl font-bold mt-2 tracking-tight ${
+                    summary.profitWithoutToll >= 0 ? 'text-blue-600' : 'text-rose-600'
+                  }`}
+                >
+                  {formatINR(summary.profitWithoutToll)}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Excludes {formatINR(summary.toll)} toll
+                </p>
+              </div>
+            </section>
+
+            {/* Daily Entry Main Card */}
+            <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h3 className="text-xs font-bold text-slate-800">Odometer &amp; fuel</h3>
-                  <p className="text-[11px] text-slate-400">
-                    Distance and fuel are calculated automatically ({defaultMileage} km/L avg)
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
-                  <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                    Start Km
-                  </label>
-                  <div className="flex items-baseline justify-between gap-1">
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={form.startKm}
-                      onChange={(e) => setForm({ ...form, startKm: e.target.value })}
-                      placeholder="0"
-                      className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
-                    />
-                    <span className="text-[11px] text-slate-400 shrink-0">km</span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
-                  <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                    End Km
-                  </label>
-                  <div className="flex items-baseline justify-between gap-1">
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={form.endKm}
-                      onChange={(e) => setForm({ ...form, endKm: e.target.value })}
-                      placeholder="EOD"
-                      className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
-                    />
-                    <span className="text-[11px] text-slate-400 shrink-0">km</span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[10px] font-medium text-slate-400">
-                      OIL_I_ LITRE
-                    </label>
-                    {isAddModeActive && num(existingRecord.oilLitre) > 0 && (
-                      <span className="text-[10px] font-medium text-slate-400">
-                        +{existingRecord.oilLitre}L
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-baseline justify-between gap-1">
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={form.oilLitre}
-                      onChange={(e) => setForm({ ...form, oilLitre: e.target.value })}
-                      placeholder="0"
-                      className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
-                    />
-                    <span className="text-[11px] text-slate-400 shrink-0">L</span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
-                  <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                    Prev OIL LEFT
-                  </label>
-                  <div className="flex items-baseline justify-between gap-1">
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={form.prevOilLeft}
-                      onChange={(e) => setForm({ ...form, prevOilLeft: e.target.value })}
-                      placeholder="0"
-                      className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
-                    />
-                    <span className="text-[11px] text-slate-400 shrink-0">L</span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5">
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-[10px] font-semibold text-amber-800/80">
-                      OIL USED (L)
-                    </span>
-                    <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-600/70">
-                      Auto-calculated
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-amber-700">{livePreview.oilUsed}</p>
-                </div>
-
-                <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5">
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-[10px] font-semibold text-blue-800/80">
-                      OIL LEFT (L)
-                    </span>
-                    <span className="text-[9px] font-semibold uppercase tracking-wide text-blue-600/70">
-                      Auto-calculated
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-blue-700">{livePreview.oilLeft}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Section B: Driver Cash */}
-            <div className="px-5 sm:px-6 py-5 border-b border-slate-100 bg-slate-50/40">
-              <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-                <div className="flex items-center gap-3 lg:w-64 shrink-0">
-                  <span className="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0">
-                    B
+                  <span className="block text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Daily Entry
                   </span>
+                  <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                    Log vehicle activity
+                  </h2>
+                </div>
+
+                <div className="flex flex-wrap items-end gap-3">
                   <div>
-                    <h3 className="text-xs font-bold text-slate-800">Driver cash</h3>
-                    <p className="text-[11px] text-slate-400">
-                      Track cash issued and remaining
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                  <div className="flex-1 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
-                    <label className="block text-[10px] font-medium text-slate-400 mb-1">
-                      Opening Cash (₹)
+                    <label className="block text-[10px] font-semibold tracking-wider uppercase text-slate-400 mb-1">
+                      Trip Date
                     </label>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-xs text-slate-400">₹</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={form.prevCashInHand}
-                        onChange={(e) =>
-                          setForm({ ...form, prevCashInHand: e.target.value })
-                        }
-                        placeholder="0"
-                        className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
-                      />
-                    </div>
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:border-slate-400"
+                    />
                   </div>
 
-                  <span className="hidden sm:flex items-center justify-center text-slate-300 font-semibold text-sm px-0.5">
-                    +
-                  </span>
-
-                  <div className="flex-1 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="text-[10px] font-medium text-slate-400">
-                        {isAddModeActive ? 'Add Cash Given Today (₹)' : 'Cash Given Today (₹)'}
-                      </label>
-                      {isAddModeActive && num(existingRecord.openingCash) > 0 && (
-                        <span className="text-[10px] font-medium text-slate-400">
-                          Given: ₹{existingRecord.openingCash}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-xs text-slate-400">₹</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={form.openingCash}
-                        onChange={(e) =>
-                          setForm({ ...form, openingCash: e.target.value })
-                        }
-                        placeholder="0"
-                        className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
-                      />
-                    </div>
-                  </div>
-
-                  <span className="hidden sm:flex items-center justify-center text-slate-300 font-semibold text-sm px-0.5">
-                    =
-                  </span>
-
-                  <div
-                    className={`flex-[1.2] rounded-xl border px-3.5 py-2.5 ${
-                      livePreview.cashInHand < 0
-                        ? 'border-rose-200/80 bg-rose-50/70'
-                        : 'border-emerald-200/80 bg-emerald-50/70'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span
-                        className={`text-[10px] font-semibold uppercase tracking-wider ${
-                          livePreview.cashInHand < 0
-                            ? 'text-rose-700/80'
-                            : 'text-emerald-700/80'
-                        }`}
-                      >
-                        Cash in Hand Remaining
-                      </span>
-                      <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                        Cash spent: {formatINR(livePreview.totalCashSpent)}
-                      </span>
-                    </div>
-                    <p
-                      className={`text-sm font-bold ${
-                        livePreview.cashInHand < 0 ? 'text-rose-600' : 'text-emerald-700'
+                  <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+                    <button
+                      type="button"
+                      onClick={() => setEntryMode('add')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        entryMode === 'add'
+                          ? 'bg-[#0F172A] text-white shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {formatINR(livePreview.cashInHand)}
-                    </p>
+                      + Add New Expense
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEntryMode('edit')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        entryMode === 'edit'
+                          ? 'bg-[#0F172A] text-white shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      Edit Full Totals
+                    </button>
                   </div>
                 </div>
               </div>
-            </div>
 
-            {/* Section C: Expenses */}
-            <div className="px-5 sm:px-6 py-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0">
-                  C
-                </span>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-800">Expenses</h3>
-                  <p className="text-[11px] text-slate-400">
-                    {isAddModeActive
-                      ? 'Enter new spending to add onto today’s saved amounts'
-                      : 'Record each expense and its payment mode'}
-                  </p>
+              {/* Vehicle Selector Strip */}
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Select Vehicle
+                  </span>
+                  {existingRecord?.updatedAt && (
+                    <span className="text-[11px] text-slate-400">
+                      Last saved {existingRecord.updatedAt}
+                    </span>
+                  )}
                 </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  {allVehicles.map((van) => {
+                    const hasLogToday = records.some(
+                      (r) => r.date === selectedDate && r.vanNo === van
+                    );
+                    const isSelected = selectedVan === van;
+                    return (
+                      <button
+                        key={van}
+                        type="button"
+                        onClick={() => setSelectedVan(van)}
+                        className={`px-3 py-2.5 rounded-xl text-xs font-semibold border transition flex items-center justify-center gap-2 cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
+                        }`}
+                      >
+                        {hasLogToday && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                              isSelected ? 'bg-emerald-400' : 'bg-emerald-500'
+                            }`}
+                            title="Logged on selected date"
+                          />
+                        )}
+                        <span className="tracking-wide">{van}</span>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomVanBox((v) => !v)}
+                    className="px-3 py-2.5 rounded-xl text-xs font-medium border border-dashed border-slate-300 text-slate-500 hover:text-slate-800 hover:border-slate-400 hover:bg-slate-50 transition cursor-pointer"
+                  >
+                    + Additional Vehicle
+                  </button>
+                </div>
+
+                {showCustomVanBox && (
+                  <form
+                    onSubmit={handleAddCustomVehicle}
+                    className="pt-1 flex flex-wrap items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      placeholder="Enter Vehicle No (e.g. WB37D1234)"
+                      value={customVanInput}
+                      onChange={(e) => setCustomVanInput(e.target.value)}
+                      className="border border-slate-200 rounded-lg px-3 py-2 text-xs uppercase w-60 focus:outline-none focus:border-slate-400"
+                    />
+                    <button
+                      type="submit"
+                      className="bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer"
+                    >
+                      Add &amp; Select
+                    </button>
+                  </form>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-                {MONEY_EXPENSE_FIELDS.map(({ key, label }) => {
-                  const savedVal = existingRecord ? num(existingRecord[key]) : 0;
-                  const mode = form.payModes[key] || 'UPI';
+              <form onSubmit={handleSaveEntry}>
+                {/* Section A: Odometer & Fuel */}
+                <div className="px-5 sm:px-6 py-5 border-b border-slate-100 space-y-3.5">
+                  <div className="flex items-center gap-3">
+                    <span className="w-6 h-6 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0">
+                      A
+                    </span>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-800">Odometer &amp; fuel</h3>
+                      <p className="text-[11px] text-slate-400">
+                        Distance and fuel are calculated automatically ({defaultMileage} km/L avg)
+                      </p>
+                    </div>
+                  </div>
 
-                  return (
-                    <div
-                      key={key}
-                      className="rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-3 focus-within:border-slate-400 focus-within:shadow-xs transition"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-xs font-semibold text-slate-800 truncate">
-                          {label}
-                        </label>
-
-                        <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/60 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setFieldPayMode(key, 'CASH')}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
-                              mode === 'CASH'
-                                ? 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-400/40'
-                                : 'text-slate-400 hover:text-slate-600'
-                            }`}
-                          >
-                            Cash
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setFieldPayMode(key, 'UPI')}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
-                              mode === 'UPI'
-                                ? 'bg-blue-500/15 text-blue-700 ring-1 ring-blue-400/40'
-                                : 'text-slate-400 hover:text-slate-600'
-                            }`}
-                          >
-                            UPI
-                          </button>
-                        </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
+                      <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                        Start Km
+                      </label>
+                      <div className="flex items-baseline justify-between gap-1">
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={form.startKm}
+                          onChange={(e) => setForm({ ...form, startKm: e.target.value })}
+                          placeholder="0"
+                          className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
+                        />
+                        <span className="text-[11px] text-slate-400 shrink-0">km</span>
                       </div>
+                    </div>
 
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-xs font-medium text-slate-300">
-                          {isAddModeActive ? '+ ₹' : '₹'}
-                        </span>
+                    <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
+                      <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                        End Km
+                      </label>
+                      <div className="flex items-baseline justify-between gap-1">
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={form.endKm}
+                          onChange={(e) => setForm({ ...form, endKm: e.target.value })}
+                          placeholder="EOD"
+                          className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
+                        />
+                        <span className="text-[11px] text-slate-400 shrink-0">km</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[10px] font-medium text-slate-400">
+                          OIL_I_ LITRE
+                        </label>
+                        {isAddModeActive && num(existingRecord.oilLitre) > 0 && (
+                          <span className="text-[10px] font-medium text-slate-400">
+                            +{existingRecord.oilLitre}L
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-baseline justify-between gap-1">
                         <input
                           type="number"
                           step="0.01"
-                          value={form[key]}
-                          onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                          value={form.oilLitre}
+                          onChange={(e) => setForm({ ...form, oilLitre: e.target.value })}
                           placeholder="0"
-                          className="w-full text-base font-bold text-slate-900 placeholder:text-slate-300 focus:outline-none bg-transparent"
+                          className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
                         />
+                        <span className="text-[11px] text-slate-400 shrink-0">L</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
+                      <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                        Prev OIL LEFT
+                      </label>
+                      <div className="flex items-baseline justify-between gap-1">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={form.prevOilLeft}
+                          onChange={(e) => setForm({ ...form, prevOilLeft: e.target.value })}
+                          placeholder="0"
+                          className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
+                        />
+                        <span className="text-[11px] text-slate-400 shrink-0">L</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-[10px] font-semibold text-amber-800/80">
+                          OIL USED (L)
+                        </span>
+                        <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-600/70">
+                          Auto-calculated
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-amber-700">{livePreview.oilUsed}</p>
+                    </div>
+
+                    <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5">
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="text-[10px] font-semibold text-blue-800/80">
+                          OIL LEFT (L)
+                        </span>
+                        <span className="text-[9px] font-semibold uppercase tracking-wide text-blue-600/70">
+                          Auto-calculated
+                        </span>
+                      </div>
+                      <p className="text-sm font-bold text-blue-700">{livePreview.oilLeft}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section B: Driver Cash */}
+                <div className="px-5 sm:px-6 py-5 border-b border-slate-100 bg-slate-50/40">
+                  <div className="flex flex-col lg:flex-row lg:items-center gap-4">
+                    <div className="flex items-center gap-3 lg:w-64 shrink-0">
+                      <span className="w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0">
+                        B
+                      </span>
+                      <div>
+                        <h3 className="text-xs font-bold text-slate-800">Driver cash</h3>
+                        <p className="text-[11px] text-slate-400">
+                          Track cash issued and remaining
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                      <div className="flex-1 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
+                        <label className="block text-[10px] font-medium text-slate-400 mb-1">
+                          Opening Cash (₹)
+                        </label>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-xs text-slate-400">₹</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={form.prevCashInHand}
+                            onChange={(e) =>
+                              setForm({ ...form, prevCashInHand: e.target.value })
+                            }
+                            placeholder="0"
+                            className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[10px]">
-                        <span className="inline-flex items-center gap-1.5 text-slate-400 font-medium">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              mode === 'CASH' ? 'bg-amber-500' : 'bg-blue-500'
-                            }`}
+                      <span className="hidden sm:flex items-center justify-center text-slate-300 font-semibold text-sm px-0.5">
+                        +
+                      </span>
+
+                      <div className="flex-1 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 focus-within:border-slate-400 transition">
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-[10px] font-medium text-slate-400">
+                            {isAddModeActive ? 'Add Cash Given Today (₹)' : 'Cash Given Today (₹)'}
+                          </label>
+                          {isAddModeActive && num(existingRecord.openingCash) > 0 && (
+                            <span className="text-[10px] font-medium text-slate-400">
+                              Given: ₹{existingRecord.openingCash}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-xs text-slate-400">₹</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={form.openingCash}
+                            onChange={(e) =>
+                              setForm({ ...form, openingCash: e.target.value })
+                            }
+                            placeholder="0"
+                            className="w-full text-sm font-bold text-slate-900 focus:outline-none bg-transparent"
                           />
-                          {mode === 'CASH' ? 'Cash payment' : 'UPI payment'}
+                        </div>
+                      </div>
+
+                      <span className="hidden sm:flex items-center justify-center text-slate-300 font-semibold text-sm px-0.5">
+                        =
+                      </span>
+
+                      <div
+                        className={`flex-[1.2] rounded-xl border px-3.5 py-2.5 ${
+                          livePreview.cashInHand < 0
+                            ? 'border-rose-200/80 bg-rose-50/70'
+                            : 'border-emerald-200/80 bg-emerald-50/70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span
+                            className={`text-[10px] font-semibold uppercase tracking-wider ${
+                              livePreview.cashInHand < 0
+                                ? 'text-rose-700/80'
+                                : 'text-emerald-700/80'
+                            }`}
+                          >
+                            Cash in Hand Remaining
+                          </span>
+                          <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                            Cash spent: {formatINR(livePreview.totalCashSpent)}
+                          </span>
+                        </div>
+                        <p
+                          className={`text-sm font-bold ${
+                            livePreview.cashInHand < 0 ? 'text-rose-600' : 'text-emerald-700'
+                          }`}
+                        >
+                          {formatINR(livePreview.cashInHand)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section C: Expenses */}
+                <div className="px-5 sm:px-6 py-5 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="w-6 h-6 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 text-[11px] font-bold flex items-center justify-center shrink-0">
+                      C
+                    </span>
+                    <div>
+                      <h3 className="text-xs font-bold text-slate-800">Expenses</h3>
+                      <p className="text-[11px] text-slate-400">
+                        {isAddModeActive
+                          ? 'Enter new spending to add onto today’s saved amounts'
+                          : 'Record each expense and its payment mode'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                    {MONEY_EXPENSE_FIELDS.map(({ key, label }) => {
+                      const savedVal = existingRecord ? num(existingRecord[key]) : 0;
+                      const mode = form.payModes[key] || 'UPI';
+
+                      return (
+                        <div
+                          key={key}
+                          className="rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-3 focus-within:border-slate-400 focus-within:shadow-xs transition"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-xs font-semibold text-slate-800 truncate">
+                              {label}
+                            </label>
+
+                            <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/60 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setFieldPayMode(key, 'CASH')}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
+                                  mode === 'CASH'
+                                    ? 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-400/40'
+                                    : 'text-slate-400 hover:text-slate-600'
+                                }`}
+                              >
+                                Cash
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setFieldPayMode(key, 'UPI')}
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition cursor-pointer ${
+                                  mode === 'UPI'
+                                    ? 'bg-blue-500/15 text-blue-700 ring-1 ring-blue-400/40'
+                                    : 'text-slate-400 hover:text-slate-600'
+                                }`}
+                              >
+                                UPI
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xs font-medium text-slate-300">
+                              {isAddModeActive ? '+ ₹' : '₹'}
+                            </span>
+                            <input
+                              type="number"
+                              step="0.01"
+                              value={form[key]}
+                              onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                              placeholder="0"
+                              className="w-full text-base font-bold text-slate-900 placeholder:text-slate-300 focus:outline-none bg-transparent"
+                            />
+                          </div>
+
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[10px]">
+                            <span className="inline-flex items-center gap-1.5 text-slate-400 font-medium">
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  mode === 'CASH' ? 'bg-amber-500' : 'bg-blue-500'
+                                }`}
+                              />
+                              {mode === 'CASH' ? 'Cash payment' : 'UPI payment'}
+                            </span>
+                            <span className="text-slate-400 font-medium">
+                              Saved: ₹{savedVal.toLocaleString('en-IN')}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-2 focus-within:border-slate-400 transition">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-800">Trip Notes</label>
+                        <span className="text-[10px] text-slate-400">Optional</span>
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={form.notes}
+                        onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                        placeholder="Add route, delivery or expense details..."
+                        className="w-full text-xs text-slate-700 placeholder:text-slate-300 resize-none focus:outline-none bg-transparent leading-relaxed"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Dark Floating Live Summary & CTA Bar */}
+                  <div className="bg-[#0F172A] text-white rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 mt-2">
+                    <div className="grid grid-cols-3 sm:grid-cols-7 gap-x-6 gap-y-3 flex-1">
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Total Km
                         </span>
-                        <span className="text-slate-400 font-medium">
-                          Saved: ₹{savedVal.toLocaleString('en-IN')}
+                        <span className="text-sm font-bold text-white mt-0.5 block">
+                          {livePreview.totalKm} km
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Oil Used / Left
+                        </span>
+                        <span className="text-sm font-bold text-white mt-0.5 block">
+                          {livePreview.oilUsed} / {livePreview.oilLeft} L
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Earning
+                        </span>
+                        <span className="text-sm font-bold text-white mt-0.5 block">
+                          {formatINR(livePreview.earning)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Expenses
+                        </span>
+                        <span className="text-sm font-bold text-amber-400 mt-0.5 block">
+                          {formatINR(livePreview.totalExpenses)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Profit
+                        </span>
+                        <span
+                          className={`text-sm font-bold mt-0.5 block ${
+                            livePreview.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {formatINR(livePreview.profit)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Profit w/o Toll
+                        </span>
+                        <span
+                          className={`text-sm font-bold mt-0.5 block ${
+                            livePreview.profitWithoutToll >= 0
+                              ? 'text-sky-400'
+                              : 'text-rose-400'
+                          }`}
+                        >
+                          {formatINR(livePreview.profitWithoutToll)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                          Cash in Hand
+                        </span>
+                        <span
+                          className={`text-sm font-bold mt-0.5 block ${
+                            livePreview.cashInHand < 0 ? 'text-rose-400' : 'text-white'
+                          }`}
+                        >
+                          {formatINR(livePreview.cashInHand)}
                         </span>
                       </div>
                     </div>
-                  );
-                })}
 
-                <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-2 focus-within:border-slate-400 transition">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-800">Trip Notes</label>
-                    <span className="text-[10px] text-slate-400">Optional</span>
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    placeholder="Add route, delivery or expense details..."
-                    className="w-full text-xs text-slate-700 placeholder:text-slate-300 resize-none focus:outline-none bg-transparent leading-relaxed"
-                  />
-                </div>
-              </div>
-
-              {/* Dark Floating Live Summary & CTA Bar */}
-              <div className="bg-[#0F172A] text-white rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 mt-2">
-                <div className="grid grid-cols-3 sm:grid-cols-7 gap-x-6 gap-y-3 flex-1">
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Total Km
-                    </span>
-                    <span className="text-sm font-bold text-white mt-0.5 block">
-                      {livePreview.totalKm} km
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Oil Used / Left
-                    </span>
-                    <span className="text-sm font-bold text-white mt-0.5 block">
-                      {livePreview.oilUsed} / {livePreview.oilLeft} L
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Earning
-                    </span>
-                    <span className="text-sm font-bold text-white mt-0.5 block">
-                      {formatINR(livePreview.earning)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Expenses
-                    </span>
-                    <span className="text-sm font-bold text-amber-400 mt-0.5 block">
-                      {formatINR(livePreview.totalExpenses)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Profit
-                    </span>
-                    <span
-                      className={`text-sm font-bold mt-0.5 block ${
-                        livePreview.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs px-5 py-2.5 rounded-lg transition cursor-pointer shrink-0 shadow-xs"
                     >
-                      {formatINR(livePreview.profit)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Profit w/o Toll
-                    </span>
-                    <span
-                      className={`text-sm font-bold mt-0.5 block ${
-                        livePreview.profitWithoutToll >= 0
-                          ? 'text-sky-400'
-                          : 'text-rose-400'
-                      }`}
-                    >
-                      {formatINR(livePreview.profitWithoutToll)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                      Cash in Hand
-                    </span>
-                    <span
-                      className={`text-sm font-bold mt-0.5 block ${
-                        livePreview.cashInHand < 0 ? 'text-rose-400' : 'text-white'
-                      }`}
-                    >
-                      {formatINR(livePreview.cashInHand)}
-                    </span>
+                      <span>
+                        {saving
+                          ? 'Saving...'
+                          : existingRecord
+                            ? entryMode === 'add'
+                              ? 'Add & Update Trip'
+                              : 'Save Full Changes'
+                            : 'Save Daily Entry'}
+                      </span>
+                      {!saving && (
+                        <svg
+                          className="w-3.5 h-3.5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
+                      )}
+                    </button>
                   </div>
                 </div>
+              </form>
+            </section>
 
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold text-xs px-5 py-2.5 rounded-lg transition cursor-pointer shrink-0 shadow-xs"
-                >
-                  <span>
-                    {saving
-                      ? 'Saving...'
-                      : existingRecord
-                        ? entryMode === 'add'
-                          ? 'Add & Update Trip'
-                          : 'Save Full Changes'
-                        : 'Save Daily Entry'}
+            {/* Bottom Table Card: Fleet History */}
+            <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="block text-[10px] font-semibold tracking-wider uppercase text-slate-400">
+                    Fleet History
                   </span>
-                  {!saving && (
-                    <svg
-                      className="w-3.5 h-3.5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
+                  <div className="flex items-baseline gap-2.5 mt-0.5">
+                    <h2 className="text-base font-bold text-slate-900">
+                      Daily vehicle records
+                    </h2>
+                    <span className="text-xs text-slate-400">
+                      {filteredRecords.length}{' '}
+                      {filteredRecords.length === 1 ? 'record' : 'records'} shown
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={loadCloudData}
+                    className="border border-slate-200 hover:border-slate-300 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white cursor-pointer"
+                  >
+                    Refresh
+                  </button>
+
+                  <select
+                    value={filterVan}
+                    onChange={(e) => setFilterVan(e.target.value)}
+                    className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:border-slate-400"
+                  >
+                    <option value="ALL">All vehicles</option>
+                    {allVehicles.map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+
+                  <input
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:border-slate-400"
+                  />
+
+                  {filterDate && (
+                    <button
+                      type="button"
+                      onClick={() => setFilterDate('')}
+                      className="text-xs font-medium text-slate-500 hover:text-slate-900 px-2 py-1 cursor-pointer"
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                    </svg>
+                      Clear
+                    </button>
                   )}
-                </button>
+                </div>
               </div>
-            </div>
-          </form>
-        </section>
 
-        {/* Bottom Table Card: Fleet History */}
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="block text-[10px] font-semibold tracking-wider uppercase text-slate-400">
-                Fleet History
-              </span>
-              <div className="flex items-baseline gap-2.5 mt-0.5">
-                <h2 className="text-base font-bold text-slate-900">
-                  Daily vehicle records
-                </h2>
-                <span className="text-xs text-slate-400">
-                  {filteredRecords.length}{' '}
-                  {filteredRecords.length === 1 ? 'record' : 'records'} shown
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={loadCloudData}
-                className="border border-slate-200 hover:border-slate-300 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white cursor-pointer"
-              >
-                Refresh
-              </button>
-
-              <select
-                value={filterVan}
-                onChange={(e) => setFilterVan(e.target.value)}
-                className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:border-slate-400"
-              >
-                <option value="ALL">All vehicles</option>
-                {allVehicles.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                type="date"
-                value={filterDate}
-                onChange={(e) => setFilterDate(e.target.value)}
-                className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:border-slate-400"
-              />
-
-              {filterDate && (
-                <button
-                  type="button"
-                  onClick={() => setFilterDate('')}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900 px-2 py-1 cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200/70 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  <th className="py-3 px-4 sticky left-0 bg-slate-50 z-10">Actions</th>
-                  {EXCEL_HEADERS.map((h) => (
-                    <th key={h} className="py-3 px-3.5">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={24} className="py-10 text-center text-slate-400 text-xs">
-                      {dataLoading
-                        ? 'Loading records from cloud...'
-                        : 'No logs found yet. Select a vehicle above to record today’s trip.'}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredRecords.map((r) => {
-                    const m = computeMetrics(r, ratePerKm, defaultMileage);
-                    return (
-                      <tr key={r.id} className="group hover:bg-slate-50/80 transition">
-                        <td className="py-3 px-4 sticky left-0 bg-white group-hover:bg-slate-50/80 z-10 border-r border-slate-100">
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedDate(r.date);
-                                setSelectedVan(r.vanNo);
-                                setEntryMode('add');
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
-                            >
-                              Update
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteRecord(r.id)}
-                              className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                        <td className="py-3 px-3.5 text-slate-600 font-medium">
-                          {formatDateDDMMYYYY(r.date)}
-                        </td>
-                        <td className="py-3 px-3.5 font-bold text-slate-900">{r.vanNo}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.oilRefill}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.oilLitre}</td>
-                        <td className="py-3 px-3.5 font-semibold text-amber-700">
-                          {m.oilUsed}
-                        </td>
-                        <td className="py-3 px-3.5 font-semibold text-blue-700">
-                          {m.oilLeft}
-                        </td>
-                        <td className="py-3 px-3.5 text-slate-500">{m.mileage}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.tollRecharge}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.food}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.tea}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.maintenance}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.rashan}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.medicine}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.policeFine}</td>
-                        <td className="py-3 px-3.5 text-slate-700">{m.travel}</td>
-                        <td
-                          className={`py-3 px-3.5 font-semibold ${
-                            m.cashInHand < 0 ? 'text-rose-600' : 'text-emerald-700'
-                          }`}
-                        >
-                          {m.cashInHand}
-                        </td>
-                        <td className="py-3 px-3.5 text-slate-600">{m.startKm}</td>
-                        <td className="py-3 px-3.5 text-slate-600">{m.endKm}</td>
-                        <td className="py-3 px-3.5 font-bold text-slate-900">
-                          {m.totalKm}
-                        </td>
-                        <td className="py-3 px-3.5 font-semibold text-slate-900">
-                          {m.earning}
-                        </td>
-                        <td className="py-3 px-3.5 font-semibold text-amber-700">
-                          {m.totalExpenses}
-                        </td>
-                        <td
-                          className={`py-3 px-3.5 font-bold ${
-                            m.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                          }`}
-                        >
-                          {m.profit}
-                        </td>
-                        <td
-                          className={`py-3 px-3.5 font-bold ${
-                            m.profitWithoutToll >= 0 ? 'text-blue-600' : 'text-rose-600'
-                          }`}
-                        >
-                          {m.profitWithoutToll}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200/70 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      <th className="py-3 px-4 sticky left-0 bg-slate-50 z-10">Actions</th>
+                      {EXCEL_HEADERS.map((h) => (
+                        <th key={h} className="py-3 px-3.5">
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredRecords.length === 0 ? (
+                      <tr>
+                        <td colSpan={24} className="py-10 text-center text-slate-400 text-xs">
+                          {dataLoading
+                            ? 'Loading records from cloud...'
+                            : 'No logs found yet. Select a vehicle above to record today’s trip.'}
                         </td>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                    ) : (
+                      filteredRecords.map((r) => {
+                        const m = computeMetrics(r, ratePerKm, defaultMileage);
+                        return (
+                          <tr key={r.id} className="group hover:bg-slate-50/80 transition">
+                            <td className="py-3 px-4 sticky left-0 bg-white group-hover:bg-slate-50/80 z-10 border-r border-slate-100">
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedDate(r.date);
+                                    setSelectedVan(r.vanNo);
+                                    setEntryMode('add');
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  className="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
+                                >
+                                  Update
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteRecord(r.id)}
+                                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3.5 text-slate-600 font-medium">
+                              {formatDateDDMMYYYY(r.date)}
+                            </td>
+                            <td className="py-3 px-3.5 font-bold text-slate-900">{r.vanNo}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.oilRefill}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.oilLitre}</td>
+                            <td className="py-3 px-3.5 font-semibold text-amber-700">
+                              {m.oilUsed}
+                            </td>
+                            <td className="py-3 px-3.5 font-semibold text-blue-700">
+                              {m.oilLeft}
+                            </td>
+                            <td className="py-3 px-3.5 text-slate-500">{m.mileage}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.tollRecharge}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.food}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.tea}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.maintenance}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.rashan}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.medicine}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.policeFine}</td>
+                            <td className="py-3 px-3.5 text-slate-700">{m.travel}</td>
+                            <td
+                              className={`py-3 px-3.5 font-semibold ${
+                                m.cashInHand < 0 ? 'text-rose-600' : 'text-emerald-700'
+                              }`}
+                            >
+                              {m.cashInHand}
+                            </td>
+                            <td className="py-3 px-3.5 text-slate-600">{m.startKm}</td>
+                            <td className="py-3 px-3.5 text-slate-600">{m.endKm}</td>
+                            <td className="py-3 px-3.5 font-bold text-slate-900">
+                              {m.totalKm}
+                            </td>
+                            <td className="py-3 px-3.5 font-semibold text-slate-900">
+                              {m.earning}
+                            </td>
+                            <td className="py-3 px-3.5 font-semibold text-amber-700">
+                              {m.totalExpenses}
+                            </td>
+                            <td
+                              className={`py-3 px-3.5 font-bold ${
+                                m.profit >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                              }`}
+                            >
+                              {m.profit}
+                            </td>
+                            <td
+                              className={`py-3 px-3.5 font-bold ${
+                                m.profitWithoutToll >= 0 ? 'text-blue-600' : 'text-rose-600'
+                              }`}
+                            >
+                              {m.profitWithoutToll}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
       </main>
     </div>
   );
