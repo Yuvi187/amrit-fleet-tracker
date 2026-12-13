@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import * as XLSX from 'xlsx';
 import { supabase } from './supabaseClient';
 import VehicleDocsSection from './VehicleDocsSection';
+import VehicleMaintenanceSection from './VehicleMaintenanceSection';
+import StaffSalarySection from './StaffSalarySection';
 
 const FIXED_VEHICLES = [
   'WB37E2344',
@@ -932,7 +934,7 @@ export default function App() {
         )}
 
         {/* Navigation Tabs */}
-        <div className="inline-flex items-center bg-white p-1 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] w-fit">
           <button
             type="button"
             onClick={() => setActiveTab('logs')}
@@ -943,6 +945,28 @@ export default function App() {
             }`}
           >
             Daily Fleet Log
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('maintenance')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'maintenance'
+                ? 'bg-[#0F172A] text-white'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Maintenance &amp; Repairs
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('salaries')}
+            className={`px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'salaries'
+                ? 'bg-[#0F172A] text-white'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Salaries &amp; Advances
           </button>
           <button
             type="button"
@@ -959,6 +983,19 @@ export default function App() {
 
         {activeTab === 'docs' ? (
           <VehicleDocsSection
+            vehicles={allVehicles}
+            showToast={showToast}
+            setErrorMsg={setErrorMsg}
+          />
+        ) : activeTab === 'maintenance' ? (
+          <VehicleMaintenanceSection
+            vehicles={allVehicles}
+            records={records}
+            showToast={showToast}
+            setErrorMsg={setErrorMsg}
+          />
+        ) : activeTab === 'salaries' ? (
+          <StaffSalarySection
             vehicles={allVehicles}
             showToast={showToast}
             setErrorMsg={setErrorMsg}
